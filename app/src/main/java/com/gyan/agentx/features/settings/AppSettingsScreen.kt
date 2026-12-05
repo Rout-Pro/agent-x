@@ -6,6 +6,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
@@ -29,6 +30,7 @@ import com.gyan.agentx.core.util.EventLogger
 import com.gyan.agentx.data.repository.EventLogRepository
 import com.gyan.agentx.data.repository.SettingsRepository
 import com.gyan.agentx.features.common.MainViewModel
+import com.gyan.agentx.integrations.supabase.SupabaseClient
 import com.gyan.agentx.ui.components.GlassCard
 import com.gyan.agentx.ui.components.InfoBanner
 import com.gyan.agentx.ui.components.OutlineButton
@@ -42,8 +44,12 @@ import javax.inject.Inject
 class SettingsViewModel @Inject constructor(
     val settingsRepository: SettingsRepository,
     private val eventLogRepository: EventLogRepository,
-    private val eventLogger: EventLogger
+    private val eventLogger: EventLogger,
+    private val supabaseClient: SupabaseClient
 ) : ViewModel() {
+
+    var signOutMessage by mutableStateOf<String?>(null)
+        private set
 
     fun setThemeMode(mode: String) {
         viewModelScope.launch {
@@ -65,6 +71,15 @@ class SettingsViewModel @Inject constructor(
             settingsRepository.clearAll()
             eventLogRepository.clear()
             onDone()
+        }
+    }
+
+    /** Real Supabase sign-out: clears the session and returns to guest mode. */
+    fun signOut() {
+        viewModelScope.launch {
+            supabaseClient.signOut()
+            signOutMessage = "Signed out. You are browsing as a guest now."
+            eventLogger.log("Supabase sign-out")
         }
     }
 }
@@ -92,6 +107,48 @@ fun AppSettingsScreen(navController: NavHostController, mainViewModel: MainViewM
     ) {
         item {
             SectionHeader(title = "App Settings", subtitle = "Appearance, notifications and data.")
+        }
+        item {
+            GlassCard {
+                Text(text = "Account", style = AgentXType.subtitle, color = palette.text)
+                Spacer(Modifier.height(8.dp))
+                val signedIn = settings.supabaseAccessToken.isNotBlank() &&
+                    settings.supabaseEmail.isNotBlank()
+                if (signedIn) {
+                    Text(
+                        text = "Signed in as ${settings.supabaseEmail}",
+                        style = AgentXType.body,
+                        color = palette.text
+                    )
+                    Text(
+                        text = "Supabase cloud sync is on. Agents sync from Integrations.",
+                        style = AgentXType.caption,
+                        color = palette.muted
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlineButton(
+                        text = "Sign out",
+                        icon = Icons.Filled.Logout,
+                        onClick = { viewModel.signOut() },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                } else {
+                    Text(
+                        text = "Guest mode — your data stays on this device.",
+                        style = AgentXType.body,
+                        color = palette.text
+                    )
+                    Text(
+                        text = "Add a Supabase project in Integrations to sign in and sync agents.",
+                        style = AgentXType.caption,
+                        color = palette.muted
+                    )
+                }
+                if (viewModel.signOutMessage != null) {
+                    Spacer(Modifier.height(12.dp))
+                    InfoBanner(text = viewModel.signOutMessage!!, icon = Icons.Filled.Info)
+                }
+            }
         }
         item {
             GlassCard {
@@ -174,9 +231,14 @@ fun AppSettingsScreen(navController: NavHostController, mainViewModel: MainViewM
                 Text(text = "Package ${BuildConfig.APPLICATION_ID}", style = AgentXType.caption, color = palette.muted)
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    text = "Phase 1 — native Android foundation and UI. " +
-                        "Room, Gemini, Playground chat, orchestration, workflows, " +
-                        "local AI, Supabase and release work follow in Phases 2–9.",
+                    text = "Your own AI agent platform. Phases 1–9 complete: native foundation " +
+                        "and 15 screens; Room agent storage with a full Agent Builder; " +
+                        "Gemini + OpenAI-compatible cloud providers with streaming chat; " +
+                        "a live Chat Playground; sequential multi-agent orchestration; a " +
+                        "Workflow Builder that really runs; on-device local AI (llama.cpp, " +
+                        "4 GGUF models); Supabase sign-in and agent sync with Row Level " +
+                        "Security; and unit tests + release preparation. Your provider keys " +
+                        "and Supabase project stay on this device only.",
                     style = AgentXType.body,
                     color = palette.muted
                 )
