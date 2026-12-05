@@ -4,6 +4,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.awaitClose
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
@@ -104,7 +105,7 @@ class LocalInferenceEngine @Inject constructor() {
     fun generateStream(request: AiRequest): Flow<String> = callbackFlow {
         val active = model
             ?: throw AiException("No local model is loaded. Load one in AI Model Settings first.")
-        val params = InferenceParameters.withPrompt(buildPlainPrompt(request))
+        val params = InferenceParameters.empty().withPrompt(buildPlainPrompt(request))
             .withTemperature(0.7f)
             .withTopP(0.95f)
             .withNPredict(MAX_TOKENS)
@@ -150,7 +151,7 @@ class LocalInferenceEngine @Inject constructor() {
 
     /** Plain completion over the same context, used when chat() fails. */
     private fun chatPlain(active: LlamaModel, request: AiRequest): String {
-        val params = InferenceParameters.withPrompt(buildPlainPrompt(request))
+        val params = InferenceParameters.empty().withPrompt(buildPlainPrompt(request))
             .withTemperature(0.7f)
             .withTopP(0.9f)
             .withNPredict(MAX_TOKENS)
