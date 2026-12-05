@@ -5,10 +5,16 @@ import androidx.room.Room
 import com.gyan.agentx.database.AgentDao
 import com.gyan.agentx.database.AppDatabase
 import com.gyan.agentx.database.ChatMessageDao
+import com.gyan.agentx.database.TaskRunDao
+import com.gyan.agentx.database.WorkflowDao
 import com.gyan.agentx.data.repository.AgentRepositoryImpl
 import com.gyan.agentx.data.repository.ChatMessageRepositoryImpl
+import com.gyan.agentx.data.repository.TaskRunRepositoryImpl
+import com.gyan.agentx.data.repository.WorkflowRepositoryImpl
 import com.gyan.agentx.domain.repository.AgentRepository
 import com.gyan.agentx.domain.repository.ChatMessageRepository
+import com.gyan.agentx.domain.repository.TaskRunRepository
+import com.gyan.agentx.domain.repository.WorkflowRepository
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -36,6 +42,12 @@ object DatabaseModule {
         database.chatMessageDao()
 
     @Provides
+    fun provideTaskRunDao(database: AppDatabase): TaskRunDao = database.taskRunDao()
+
+    @Provides
+    fun provideWorkflowDao(database: AppDatabase): WorkflowDao = database.workflowDao()
+
+    @Provides
     @Singleton
     fun provideAgentRepository(dao: AgentDao): AgentRepository =
         AgentRepositoryImpl(dao)
@@ -44,4 +56,14 @@ object DatabaseModule {
     @Singleton
     fun provideChatMessageRepository(dao: ChatMessageDao): ChatMessageRepository =
         ChatMessageRepositoryImpl(dao)
+
+    @Provides
+    @Singleton
+    fun provideTaskRunRepository(dao: TaskRunDao): TaskRunRepository =
+        TaskRunRepositoryImpl(dao)
+
+    @Provides
+    @Singleton
+    fun provideWorkflowRepository(dao: WorkflowDao): WorkflowRepository =
+        WorkflowRepositoryImpl(dao)
 }
