@@ -39,6 +39,14 @@ class ChatMessageRepositoryImpl @Inject constructor(
         dao.insert(message.toEntity())
     }
 
+    override suspend fun updateMessage(message: ChatMessage) {
+        dao.update(message.toEntity())
+    }
+
+    override suspend fun deleteMessage(id: String) {
+        dao.deleteById(id)
+    }
+
     override suspend fun deleteMessagesForAgent(agentId: String) {
         dao.deleteByAgentId(agentId)
     }
