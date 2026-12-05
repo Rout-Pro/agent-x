@@ -1,9 +1,9 @@
 name: Build Agent X APK
 
-# Builds the AGENT X Phase 2 debug APK on GitHub's servers.
+# Builds the AGENT X v2.0.0 debug APK on GitHub's servers.
 # How to use: create a private repo, upload this whole source folder,
 # then Actions -> "Build Agent X APK" -> Run workflow.
-# The APK appears under Artifacts as AgentX-v1.1.0-phase2-apk.
+# The APK appears under Artifacts as AgentX-v2.0.0-apk.
 #
 # NOTE: this project ships without the Gradle wrapper scripts
 # (gradlew / gradle-wrapper.jar). The workflow installs Gradle 8.7
@@ -40,12 +40,15 @@ jobs:
         with:
           gradle-version: "8.7"
 
+      - name: Run unit tests
+        run: gradle testDebugUnitTest --stacktrace
+
       - name: Build debug APK
         run: gradle assembleDebug --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AgentX-v1.1.0-phase2-apk
+          name: AgentX-v2.0.0-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
