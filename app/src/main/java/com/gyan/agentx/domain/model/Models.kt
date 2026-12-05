@@ -43,7 +43,7 @@ enum class AgentRole(val displayName: String) {
     CUSTOM("Custom")
 }
 
-/** An agent configuration. Stored in Room from Phase 2; Phase 1 only validates the form. */
+/** An agent configuration. Stored in Room from Phase 2. */
 data class Agent(
     val id: String,
     val name: String,
@@ -51,7 +51,22 @@ data class Agent(
     val instructions: String,
     val modelId: String,
     val tools: List<String>,
-    val createdAt: Long
+    val knowledgeAccess: List<String> = emptyList(),
+    val createdAt: Long,
+    val updatedAt: Long = createdAt
+)
+
+enum class ChatRole {
+    USER, AGENT
+}
+
+/** One chat message in an agent's history. Stored in Room from Phase 2; the Phase 4 Playground reads it. */
+data class ChatMessage(
+    val id: String,
+    val agentId: String,
+    val role: ChatRole,
+    val content: String,
+    val timestamp: Long
 )
 
 enum class TaskStatus(val displayName: String) {
@@ -107,7 +122,7 @@ data class LogEvent(
     val detail: String = ""
 )
 
-/** Dashboard counters. Agent/task/workflow counts are 0 in Phase 1 (no Room yet). */
+/** Dashboard counters. Agent count is real from Room (Phase 2); task/workflow counts stay 0 until their phases. */
 data class DashboardStats(
     val agentCount: Int = 0,
     val taskCount: Int = 0,
