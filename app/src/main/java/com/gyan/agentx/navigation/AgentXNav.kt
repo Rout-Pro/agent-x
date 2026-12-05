@@ -28,6 +28,8 @@ import com.gyan.agentx.features.tasks.TaskCenterScreen
 import com.gyan.agentx.features.workflows.WorkflowBuilderScreen
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.navigation.NavType
+import androidx.navigation.navArgument
 
 /** All 15 Phase 1 routes. */
 object AgentXRoutes {
@@ -46,6 +48,11 @@ object AgentXRoutes {
     const val INTEGRATIONS = "integrations"
     const val LOGS = "logs"
     const val SETTINGS = "settings"
+
+    /** Agent Configuration for one saved agent (Phase 2). */
+    const val AGENT_CONFIG_WITH_ID = "agent_config/{agentId}"
+
+    fun agentConfigRoute(agentId: String) = "agent_config/$agentId"
 }
 
 data class BottomNavItem(
@@ -113,6 +120,12 @@ fun AgentXNavHost(
             CreateAgentScreen(navController = navController, mainViewModel = mainViewModel)
         }
         composable(AgentXRoutes.AGENT_CONFIG) {
+            AgentConfigScreen(navController = navController, mainViewModel = mainViewModel)
+        }
+        composable(
+            route = AgentXRoutes.AGENT_CONFIG_WITH_ID,
+            arguments = listOf(navArgument("agentId") { type = NavType.StringType })
+        ) {
             AgentConfigScreen(navController = navController, mainViewModel = mainViewModel)
         }
         composable(AgentXRoutes.PLAYGROUND) {
