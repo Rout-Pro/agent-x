@@ -5,6 +5,8 @@ import com.google.gson.JsonParser
 import com.gyan.agentx.data.repository.SettingsRepository
 import com.gyan.agentx.domain.model.AppSettings
 import com.gyan.agentx.domain.repository.AgentRepository
+import com.gyan.agentx.integrations.supabase.SupabaseSync.toAgent
+import com.gyan.agentx.integrations.supabase.SupabaseSync.toRow
 import kotlinx.coroutines.flow.first
 import okhttp3.OkHttpClient
 import retrofit2.HttpException
