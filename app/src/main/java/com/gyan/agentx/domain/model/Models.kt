@@ -9,7 +9,29 @@ data class AppSettings(
     val notificationsEnabled: Boolean = true,
     val selectedModelId: String = "gemini-2.0-flash",
     val integrationToggles: Map<String, Boolean> = emptyMap(),
-    val knowledgeDocs: List<String> = emptyList()
+    val knowledgeDocs: List<String> = emptyList(),
+    /** User-entered provider credentials (Phase 3). Never hardcoded, never logged. */
+    val geminiApiKey: String = "",
+    val openAiApiKey: String = "",
+    val openAiBaseUrl: String = "https://api.openai.com/v1",
+    /** Real per-day usage, from provider usageMetadata. Zeros until a real call. */
+    val usageDate: String = "",
+    val usageRequestsToday: Int = 0,
+    val usagePromptTokensToday: Int = 0,
+    val usageCompletionTokensToday: Int = 0,
+    /** Last agent opened in the Chat Playground. */
+    val lastAgentId: String = "",
+    /** Local AI master switch (Phase 7). Off disables the on-device provider. */
+    val localAiEnabled: Boolean = true,
+    /** Supabase project + session (Phase 8). User-entered only; empty = not configured. */
+    val supabaseUrl: String = "",
+    val supabaseAnonKey: String = "",
+    val supabaseAccessToken: String = "",
+    val supabaseRefreshToken: String = "",
+    val supabaseUserId: String = "",
+    val supabaseEmail: String = "",
+    /** Epoch millis of the last successful agent sync, 0 = never synced. */
+    val supabaseLastSyncMillis: Long = 0L
 )
 
 enum class ProviderType {
@@ -69,19 +91,72 @@ data class ChatMessage(
     val timestamp: Long
 )
 
-enum class TaskStatus(val displayName: String) {
+/** Status of a multi-agent run (task or workflow). Stored in Room from Phase 5. */
+enum class RunStatus(val displayName: String) {
     PENDING("Pending"),
     RUNNING("Running"),
     DONE("Done"),
-    FAILED("Failed")
+    FAILED("Failed"),
+    CANCELLED("Cancelled"),
+    PARTIAL("Partially done")
 }
 
-/** A task in the Task Center. Execution lands in Phase 5. */
-data class TaskItem(
+/** Status of one step inside a run. */
+enum class StepStatus(val displayName: String) {
+    PENDING("Pending"),
+    RUNNING("Running"),
+    DONE("Done"),
+    FAILED("Failed"),
+    CANCELLED("Cancelled"),
+    SKIPPED("Skipped")
+}
+
+/** One multi-agent task run. Stored in Room from Phase 5. */
+data class TaskRun(
     val id: String,
-    val title: String,
-    val status: TaskStatus,
-    val createdAt: Long
+    val goal: String,
+    val agentIds: List<String>,
+    val status: RunStatus,
+    val finalResult: String?,
+    val createdAt: Long,
+    val finishedAt: Long?
+)
+
+/** One step of a task run — one agent's real provider call. */
+data class TaskStep(
+    val id: String,
+    val taskRunId: String,
+    val agentId: String,
+    val agentName: String,
+    val order: Int,
+    val status: StepStatus,
+    val input: String,
+    val output: String?,
+    val error: String?,
+    val attempts: Int,
+    val toolsRequested: List<String>,
+    val toolsDenied: Boolean,
+    val startedAt: Long?,
+    val finishedAt: Long?
+)
+
+/** A tool-use approval prompt shown before an agent step runs. */
+data class ToolApprovalRequest(
+    val agentName: String,
+    val tools: List<String>,
+    val stepLabel: String
+)
+
+/** What the user chose when a step failed. */
+enum class FailureAction {
+    RETRY, SKIP, STOP
+}
+
+/** A paused run waiting for the user to decide on a failed step. */
+data class FailureDecision(
+    val stepLabel: String,
+    val error: String,
+    val canRetry: Boolean
 )
 
 enum class NodeType(val displayName: String) {
@@ -92,14 +167,116 @@ enum class NodeType(val displayName: String) {
     OUTPUT("Output")
 }
 
-/** One node on the Workflow Builder canvas (in-memory in Phase 1). */
-data class WorkflowNode(
+/** One saved workflow. Stored in Room from Phase 6. */
+data class SavedWorkflow(
     val id: String,
-    val type: NodeType,
-    val label: String
+    val name: String,
+    val createdAt: Long,
+    val updatedAt: Long
 )
 
-/** A third-party integration card. Connection flows land in Phase 8. */
+/** One node of a saved workflow. Agent nodes carry the assigned agent id. */
+data class SavedWorkflowNode(
+    val id: String,
+    val workflowId: String,
+    val type: NodeType,
+    val label: String,
+    val agentId: String?,
+    val order: Int
+)
+
+/** One execution of a saved workflow. Stored in Room from Phase 6. */
+data class WorkflowRun(
+    val id: String,
+    val workflowId: String,
+    val workflowName: String,
+    /** The goal the user entered for this run (also the Trigger node's output). */
+    val goal: String,
+    val status: RunStatus,
+    val finalResult: String?,
+    val createdAt: Long,
+    val finishedAt: Long?
+)
+
+/** One node execution inside a workflow run. */
+data class WorkflowStep(
+    val id: String,
+    val workflowRunId: String,
+    val nodeId: String,
+    val nodeType: NodeType,
+    val nodeLabel: String,
+    val agentId: String?,
+    val agentName: String?,
+    val order: Int,
+    val status: StepStatus,
+    val input: String,
+    val output: String?,
+    val error: String?,
+    val attempts: Int,
+    val toolsRequested: List<String>,
+    val toolsDenied: Boolean,
+    val startedAt: Long?,
+    val finishedAt: Long?
+)
+
+/** One downloadable on-device GGUF model. Metadata only — the file downloads
+ * on demand, never automatically. URLs are verified against Hugging Face. */
+data class LocalModel(
+    val id: String,
+    val displayName: String,
+    val fileName: String,
+    val downloadUrl: String,
+    val sizeBytes: Long,
+    /** Minimum total device RAM to download and use this model. */
+    val minTotalRamBytes: Long,
+    /** RAM the model needs while loaded (weights + 2048-token KV cache), approximate. */
+    val estimatedLoadRamBytes: Long,
+    val license: String,
+    val description: String,
+    val contextWindow: String
+)
+
+enum class LocalDownloadStatus {
+    NOT_DOWNLOADED, DOWNLOADING, PAUSED, DOWNLOADED, FAILED
+}
+
+/** Live state of one local model: download progress + load state. */
+data class LocalModelState(
+    val modelId: String,
+    val downloadStatus: LocalDownloadStatus = LocalDownloadStatus.NOT_DOWNLOADED,
+    val bytesDownloaded: Long = 0L,
+    val totalBytes: Long = 0L,
+    val errorMessage: String? = null,
+    val isLoaded: Boolean = false,
+    /** Approximate RAM the loaded model is using, measured at load time. */
+    val memoryUsedBytes: Long? = null
+) {
+    val progress: Float
+        get() = if (totalBytes > 0) {
+            (bytesDownloaded.toFloat() / totalBytes).coerceIn(0f, 1f)
+        } else {
+            0f
+        }
+}
+
+/** One persisted local-model download record (DataStore, Phase 7). */
+data class LocalDownloadRecord(
+    val modelId: String,
+    val status: LocalDownloadStatus,
+    val bytesDownloaded: Long
+)
+
+/** Real device numbers for the local-AI compatibility checks. */
+data class LocalDeviceInfo(
+    val totalRamBytes: Long,
+    val availableRamBytes: Long,
+    val freeSpaceBytes: Long,
+    val totalSpaceBytes: Long,
+    val modelsUsedBytes: Long,
+    val cpuCores: Int
+)
+
+/** A third-party integration card. Supabase is live; other connection flows land in later phases. */
 data class Integration(
     val id: String,
     val name: String,
@@ -122,7 +299,8 @@ data class LogEvent(
     val detail: String = ""
 )
 
-/** Dashboard counters. Agent count is real from Room (Phase 2); task/workflow counts stay 0 until their phases. */
+/** Dashboard counters. Agent count is real from Room (Phase 2); task and
+ * workflow counts are real from Room (Phases 5 and 6). */
 data class DashboardStats(
     val agentCount: Int = 0,
     val taskCount: Int = 0,
