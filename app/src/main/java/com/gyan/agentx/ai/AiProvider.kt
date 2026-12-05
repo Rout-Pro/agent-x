@@ -1,5 +1,6 @@
 package com.gyan.agentx.ai
 
+import com.gyan.agentx.domain.model.ChatMessage
 import com.gyan.agentx.domain.model.ProviderType
 import kotlinx.coroutines.flow.Flow
 
@@ -7,19 +8,23 @@ import kotlinx.coroutines.flow.Flow
 data class AiRequest(
     val prompt: String,
     val modelId: String,
-    val systemPrompt: String? = null
+    val systemPrompt: String? = null,
+    /** Earlier turns of this conversation, oldest first (for context). */
+    val history: List<ChatMessage> = emptyList()
 )
 
 /** A completed provider response. */
 data class AiResponse(
     val text: String,
     val modelId: String,
-    val tokensUsed: Int? = null
+    val tokensUsed: Int? = null,
+    val promptTokens: Int? = null,
+    val completionTokens: Int? = null
 )
 
 /** Honest result of a provider connection test. */
 sealed class AiConnectionResult {
-    /** The provider has no configured backend yet (Phase 3). */
+    /** The provider has no configured credentials yet. */
     data class NotConfigured(val message: String) : AiConnectionResult()
     data class Success(val message: String) : AiConnectionResult()
     data class Failure(val message: String) : AiConnectionResult()
@@ -30,7 +35,7 @@ class AiException(message: String) : Exception(message)
 
 /**
  * Provider-independent AI interface.
- * Implementations land in Phase 3 (Gemini via secure backend proxy) and Phase 7 (local).
+ * Implementations: Gemini + OpenAI-compatible (Phase 3), local (Phase 7).
  * No implementation may hardcode API keys or fake responses.
  */
 interface AiProvider {
