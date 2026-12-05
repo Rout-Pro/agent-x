@@ -1,0 +1,51 @@
+name: Build Agent X APK
+
+# Builds the AGENT X Phase 1 debug APK on GitHub's servers.
+# How to use: create a private repo, upload this whole source folder,
+# then Actions -> "Build Agent X APK" -> Run workflow.
+# The APK appears under Artifacts as AgentX-v1.0.0-phase1-apk.
+#
+# NOTE: this project ships without the Gradle wrapper scripts
+# (gradlew / gradle-wrapper.jar). The workflow installs Gradle 8.7
+# on the runner with gradle/actions/setup-gradle instead, so no
+# wrapper files are needed. If you prefer the wrapper, run
+# `gradle wrapper --gradle-version 8.7` once on your own machine
+# and commit the generated files, then switch the build step to
+# `./gradlew assembleDebug`.
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install SDK packages
+        run: |
+          if command -v sdkmanager >/dev/null 2>&1; then SDKMANAGER=sdkmanager; else SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"; fi
+          yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
+          "$SDKMANAGER" "platforms;android-34" "build-tools;34.0.0" "platform-tools"
+
+      - name: Set up Gradle 8.7
+        uses: gradle/actions/setup-gradle@v3
+        with:
+          gradle-version: "8.7"
+
+      - name: Build debug APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: AgentX-v1.0.0-phase1-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
