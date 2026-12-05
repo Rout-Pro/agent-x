@@ -8,8 +8,8 @@ Native Android app (Kotlin + Jetpack Compose, Material 3). **Not a website, not 
 - Stack: MVVM + Clean Architecture, Hilt 2.51.1 (kapt), Navigation Compose,
   DataStore Preferences, Room 2.6.1 (live — agents, chat history, task runs,
   workflows), Retrofit/OkHttp + Gson (live — Gemini + OpenAI-compatible
-  providers + Supabase), llama.cpp via `net.ladenthin:llama-android:6.0.0` +
-  `llama-kotlin:6.0.0` (live — on-device GGUF inference, Phase 7),
+  providers + Supabase), llama.cpp via `net.ladenthin:llama-android:6.0.0`
+  (live — on-device GGUF inference, Phase 7, pure-Java API),
   WorkManager, Coroutines + Flow. JVM unit tests run in CI (Phase 9).
 - Design: pure dark, liquid-glass surfaces, neon violet `#8B5CF6` + electric
   blue `#38BDF8`, Material vector icons only (no unicode glyph icons).
@@ -59,7 +59,7 @@ says so honestly instead of faking replies.
 Qwen2.5 0.5B/1.5B/3B — Apache 2.0, from Hugging Face). Downloads start
 only when you tap Download. Load the model to chat offline. Phones need
 3 GB+ RAM for the smallest model. Caveat: on-device inference is wired
-through the verified llama-android/llama-kotlin 6.0.0 AARs and the code
+through the verified llama-android 6.0.0 AAR and the code
 paths are real, but it has not been run on a real phone yet.
 
 ## The 15 screens (v2.0.0)
@@ -191,8 +191,10 @@ paths are real, but it has not been run on a real phone yet.
 
 - **Real on-device inference.** `net.ladenthin:llama-android:6.0.0` (AAR from
   Maven Central — prebuilt llama.cpp native libraries for arm64-v8a + x86_64,
-  verified to exist before adding) + `net.ladenthin:llama-kotlin:6.0.0`
-  (Flow/suspend facade). No vendored C++ tree, no NDK build in this repo.
+  verified to exist before adding). Pure-Java API, called directly — the
+  Kotlin facade was removed because it is compiled with Kotlin 2.4.21
+  and its stdlib/coroutines metadata broke Room's kapt build. No vendored
+  C++ tree, no NDK build in this repo.
   The AAR requires minSdk 28, so the app's minSdk moved 26 → 28.
 - `LocalAIProvider` implements the same `AiProvider` contract as Gemini, so
   the Chat Playground and the orchestration engine use a local model exactly
@@ -283,7 +285,7 @@ paths are real, but it has not been run on a real phone yet.
 ## What is still honestly pending (after v2.0.0)
 
 - **Local AI on a real phone:** on-device inference is wired through the
-  verified llama-android/llama-kotlin 6.0.0 AARs, but it has never been run
+  verified llama-android 6.0.0 AAR, but it has never been run
   on a real phone yet — first real load/chat is still unproven.
 - **Knowledge Base content indexing:** only document names are stored;
   agents do not read document contents yet.
