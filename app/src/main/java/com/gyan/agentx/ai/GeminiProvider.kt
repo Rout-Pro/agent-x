@@ -105,7 +105,7 @@ class GeminiProvider @Inject constructor(
             close(AiException("No Gemini API key saved. Add your free key in AI Model Settings."))
             return@callbackFlow
         }
-        val call = api.streamGenerateContent(key, request.modelId, body = buildRequest(request))
+        val call = api.streamGenerateContent(key, request.modelId, request = buildRequest(request))
         val response = try {
             withContext(Dispatchers.IO) { call.execute() }
         } catch (e: IOException) {
