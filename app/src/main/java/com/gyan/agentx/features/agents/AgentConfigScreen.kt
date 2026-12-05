@@ -12,9 +12,9 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExposedDropdownMenu
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilterChip
@@ -314,9 +314,10 @@ fun AgentConfigScreen(navController: NavHostController, mainViewModel: MainViewM
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = roleExpanded)
                     }
                 )
-                ExposedDropdownMenu(
+                DropdownMenu(
                     expanded = roleExpanded,
-                    onDismissRequest = { roleExpanded = false }
+                    onDismissRequest = { roleExpanded = false },
+                    modifier = Modifier.exposedDropdownSize(true)
                 ) {
                     AgentRole.values().forEach { role ->
                         DropdownMenuItem(
