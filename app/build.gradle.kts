@@ -6,6 +6,19 @@ plugins {
     id("com.google.dagger.hilt.android")
 }
 
+// v2.0.0 build fix: llama-kotlin 6.0.0 pulls kotlinx-coroutines 1.11.0
+// (Kotlin metadata 2.2.0 — verified with javap: mv=[2,2,0]), which Room
+// 2.6.1's bundled metadata reader cannot read (max 2.0.0), so kapt fails
+// while processing DAOs. Pin coroutines to 1.8.1 (metadata 1.9.0),
+// matching the Compose BOM. A plain direct dependency would NOT downgrade
+// (Gradle keeps the highest version), so this force is required.
+configurations.all {
+    resolutionStrategy {
+        force("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
+        force("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+    }
+}
+
 android {
     namespace = "com.gyan.agentx"
     compileSdk = 34
@@ -93,7 +106,6 @@ dependencies {
     // Verified on Maven Central before adding; minSdk 28 is required by the AAR.
     implementation("net.ladenthin:llama-android:6.0.0")
     implementation("net.ladenthin:llama-kotlin:6.0.0")
-
     // Background work (dependency only in Phase 1)
     implementation("androidx.work:work-runtime-ktx:2.9.0")
 
