@@ -14,6 +14,12 @@ interface ChatMessageRepository {
     /** Stores one message. */
     suspend fun addMessage(message: ChatMessage)
 
+    /** Replaces a stored message (used to grow a streaming reply in place). */
+    suspend fun updateMessage(message: ChatMessage)
+
+    /** Deletes one stored message by id. */
+    suspend fun deleteMessage(id: String)
+
     /** Deletes every message of one agent. */
     suspend fun deleteMessagesForAgent(agentId: String)
 
