@@ -12,10 +12,12 @@ android {
 
     defaultConfig {
         applicationId = "com.gyan.agentx"
-        minSdk = 26
+        // Phase 7: minSdk 28 — the llama-android AAR (on-device llama.cpp)
+        // declares minSdk 28 and AGP enforces it at manifest merge time.
+        minSdk = 28
         targetSdk = 34
-        versionCode = 2
-        versionName = "1.1.0"
+        versionCode = 3
+        versionName = "2.0.0"
     }
 
     buildTypes {
@@ -79,10 +81,25 @@ dependencies {
     implementation("androidx.room:room-ktx:2.6.1")
     kapt("androidx.room:room-compiler:2.6.1")
 
-    // Networking (dependency only in Phase 1 — no network calls yet; providers land in Phase 3)
+    // Networking (Phase 3: live — Gemini + OpenAI-compatible providers)
     implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+    implementation("com.google.code.gson:gson:2.11.0")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+
+    // On-device inference (Phase 7: live — llama.cpp via published AAR).
+    // net.ladenthin:llama-android ships prebuilt arm64-v8a + x86_64 native
+    // libraries from Maven Central; llama-kotlin adds the Flow/suspend facade.
+    // Verified on Maven Central before adding; minSdk 28 is required by the AAR.
+    implementation("net.ladenthin:llama-android:6.0.0")
+    implementation("net.ladenthin:llama-kotlin:6.0.0")
 
     // Background work (dependency only in Phase 1)
     implementation("androidx.work:work-runtime-ktx:2.9.0")
+
+    // Unit tests (Phase 9) — JUnit 4 for pure-logic tests. org.json is the
+    // real implementation: it shadows the android.jar stub on the unit-test
+    // classpath so the Room Converters round-trip tests run for real.
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 }
