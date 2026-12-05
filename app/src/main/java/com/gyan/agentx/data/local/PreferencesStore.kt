@@ -5,12 +5,16 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.gyan.agentx.domain.model.AppSettings
+import com.gyan.agentx.domain.model.UsageTotals
+import com.gyan.agentx.domain.model.applyUsage
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import org.json.JSONArray
+import java.time.LocalDate
 
 private val Context.agentXDataStore: DataStore<Preferences> by preferencesDataStore(name = "agentx_prefs")
 
@@ -31,6 +35,29 @@ class PreferencesStore(private val context: Context) {
         private val KEY_NOTIFICATIONS = booleanPreferencesKey("notifications_enabled")
         private val KEY_SELECTED_MODEL = stringPreferencesKey("selected_model_id")
         private val KEY_KNOWLEDGE_DOCS = stringPreferencesKey("knowledge_docs_json")
+        // Phase 3: user-entered provider credentials (never hardcoded, never logged).
+        private val KEY_GEMINI_API_KEY = stringPreferencesKey("gemini_api_key")
+        private val KEY_OPENAI_API_KEY = stringPreferencesKey("openai_api_key")
+        private val KEY_OPENAI_BASE_URL = stringPreferencesKey("openai_base_url")
+        // Phase 3: real per-day usage (from provider usageMetadata).
+        private val KEY_USAGE_DATE = stringPreferencesKey("usage_date")
+        private val KEY_USAGE_REQUESTS = intPreferencesKey("usage_requests")
+        private val KEY_USAGE_PROMPT_TOKENS = intPreferencesKey("usage_prompt_tokens")
+        private val KEY_USAGE_COMPLETION_TOKENS = intPreferencesKey("usage_completion_tokens")
+        // Phase 4: last agent opened in the Chat Playground.
+        private val KEY_LAST_AGENT_ID = stringPreferencesKey("last_agent_id")
+        // Phase 7: Local AI master switch.
+        private val KEY_LOCAL_AI_ENABLED = booleanPreferencesKey("local_ai_enabled")
+        // Phase 8: Supabase project + session (user-entered, never hardcoded,
+        // never logged). The anon key is a public client key; the access token
+        // is the user's own JWT from GoTrue sign-in.
+        private val KEY_SUPABASE_URL = stringPreferencesKey("supabase_url")
+        private val KEY_SUPABASE_ANON_KEY = stringPreferencesKey("supabase_anon_key")
+        private val KEY_SUPABASE_ACCESS_TOKEN = stringPreferencesKey("supabase_access_token")
+        private val KEY_SUPABASE_REFRESH_TOKEN = stringPreferencesKey("supabase_refresh_token")
+        private val KEY_SUPABASE_USER_ID = stringPreferencesKey("supabase_user_id")
+        private val KEY_SUPABASE_EMAIL = stringPreferencesKey("supabase_email")
+        private val KEY_SUPABASE_LAST_SYNC = stringPreferencesKey("supabase_last_sync")
     }
 
     private fun integrationKey(id: String) = booleanPreferencesKey("integration_$id")
@@ -56,7 +83,23 @@ class PreferencesStore(private val context: Context) {
                     val arr = JSONArray(raw)
                     List(arr.length()) { i -> arr.getString(i) }
                 }.getOrDefault(emptyList())
-            } ?: emptyList()
+            } ?: emptyList(),
+            geminiApiKey = prefs[KEY_GEMINI_API_KEY] ?: "",
+            openAiApiKey = prefs[KEY_OPENAI_API_KEY] ?: "",
+            openAiBaseUrl = prefs[KEY_OPENAI_BASE_URL] ?: "https://api.openai.com/v1",
+            usageDate = prefs[KEY_USAGE_DATE] ?: "",
+            usageRequestsToday = prefs[KEY_USAGE_REQUESTS] ?: 0,
+            usagePromptTokensToday = prefs[KEY_USAGE_PROMPT_TOKENS] ?: 0,
+            usageCompletionTokensToday = prefs[KEY_USAGE_COMPLETION_TOKENS] ?: 0,
+            lastAgentId = prefs[KEY_LAST_AGENT_ID] ?: "",
+            localAiEnabled = prefs[KEY_LOCAL_AI_ENABLED] ?: true,
+            supabaseUrl = prefs[KEY_SUPABASE_URL] ?: "",
+            supabaseAnonKey = prefs[KEY_SUPABASE_ANON_KEY] ?: "",
+            supabaseAccessToken = prefs[KEY_SUPABASE_ACCESS_TOKEN] ?: "",
+            supabaseRefreshToken = prefs[KEY_SUPABASE_REFRESH_TOKEN] ?: "",
+            supabaseUserId = prefs[KEY_SUPABASE_USER_ID] ?: "",
+            supabaseEmail = prefs[KEY_SUPABASE_EMAIL] ?: "",
+            supabaseLastSyncMillis = prefs[KEY_SUPABASE_LAST_SYNC]?.toLongOrNull() ?: 0L
         )
     }
 
@@ -82,6 +125,102 @@ class PreferencesStore(private val context: Context) {
 
     suspend fun setSelectedModelId(modelId: String) {
         dataStore.edit { it[KEY_SELECTED_MODEL] = modelId }
+    }
+
+    /** Stores the user's own Gemini key (Phase 3). The key is never logged. */
+    suspend fun setGeminiApiKey(apiKey: String) {
+        dataStore.edit { it[KEY_GEMINI_API_KEY] = apiKey.trim() }
+    }
+
+    /** Stores the user's own OpenAI-compatible key (Phase 3). Never logged. */
+    suspend fun setOpenAiApiKey(apiKey: String) {
+        dataStore.edit { it[KEY_OPENAI_API_KEY] = apiKey.trim() }
+    }
+
+    suspend fun setOpenAiBaseUrl(baseUrl: String) {
+        dataStore.edit { it[KEY_OPENAI_BASE_URL] = baseUrl.trim().trimEnd('/') }
+    }
+
+    /**
+     * Adds one real provider call to today's usage totals. Counters reset
+     * automatically when the day changes (see [applyUsage]). Only real
+     * numbers are stored.
+     */
+    suspend fun recordUsage(promptTokens: Int, completionTokens: Int) {
+        val today = LocalDate.now().toString()
+        dataStore.edit { prefs ->
+            val current = UsageTotals(
+                date = prefs[KEY_USAGE_DATE] ?: "",
+                requests = prefs[KEY_USAGE_REQUESTS] ?: 0,
+                promptTokens = prefs[KEY_USAGE_PROMPT_TOKENS] ?: 0,
+                completionTokens = prefs[KEY_USAGE_COMPLETION_TOKENS] ?: 0
+            )
+            val next = applyUsage(current, today, promptTokens, completionTokens)
+            prefs[KEY_USAGE_DATE] = next.date
+            prefs[KEY_USAGE_REQUESTS] = next.requests
+            prefs[KEY_USAGE_PROMPT_TOKENS] = next.promptTokens
+            prefs[KEY_USAGE_COMPLETION_TOKENS] = next.completionTokens
+        }
+    }
+
+    suspend fun setLastAgentId(agentId: String) {
+        dataStore.edit { it[KEY_LAST_AGENT_ID] = agentId }
+    }
+
+    /** Local AI master switch (Phase 7). */
+    suspend fun setLocalAiEnabled(enabled: Boolean) {
+        dataStore.edit { it[KEY_LOCAL_AI_ENABLED] = enabled }
+    }
+
+    /** Stores the user's own Supabase project (Phase 8). Never logged. */
+    suspend fun setSupabaseProject(url: String, anonKey: String) {
+        dataStore.edit {
+            it[KEY_SUPABASE_URL] = url.trim().trimEnd('/')
+            it[KEY_SUPABASE_ANON_KEY] = anonKey.trim()
+        }
+    }
+
+    /** Removes the saved Supabase project and any session with it. */
+    suspend fun removeSupabaseProject() {
+        dataStore.edit {
+            it.remove(KEY_SUPABASE_URL)
+            it.remove(KEY_SUPABASE_ANON_KEY)
+            it.remove(KEY_SUPABASE_ACCESS_TOKEN)
+            it.remove(KEY_SUPABASE_REFRESH_TOKEN)
+            it.remove(KEY_SUPABASE_USER_ID)
+            it.remove(KEY_SUPABASE_EMAIL)
+            it.remove(KEY_SUPABASE_LAST_SYNC)
+        }
+    }
+
+    /** Stores a GoTrue session (Phase 8). The token is never logged. */
+    suspend fun setSupabaseSession(
+        accessToken: String,
+        refreshToken: String,
+        userId: String,
+        email: String
+    ) {
+        dataStore.edit {
+            it[KEY_SUPABASE_ACCESS_TOKEN] = accessToken
+            it[KEY_SUPABASE_REFRESH_TOKEN] = refreshToken
+            it[KEY_SUPABASE_USER_ID] = userId
+            it[KEY_SUPABASE_EMAIL] = email
+        }
+    }
+
+    /** Clears the GoTrue session only (the project stays saved). */
+    suspend fun clearSupabaseSession() {
+        dataStore.edit {
+            it.remove(KEY_SUPABASE_ACCESS_TOKEN)
+            it.remove(KEY_SUPABASE_REFRESH_TOKEN)
+            it.remove(KEY_SUPABASE_USER_ID)
+            it.remove(KEY_SUPABASE_EMAIL)
+        }
+    }
+
+    /** Epoch millis of the last successful agent sync (Phase 8). */
+    suspend fun setSupabaseLastSync(millis: Long) {
+        dataStore.edit { it[KEY_SUPABASE_LAST_SYNC] = millis.toString() }
     }
 
     suspend fun setIntegrationEnabled(id: String, enabled: Boolean) {
