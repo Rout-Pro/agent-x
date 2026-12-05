@@ -14,8 +14,8 @@ android {
         applicationId = "com.gyan.agentx"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
     }
 
     buildTypes {
@@ -73,7 +73,7 @@ dependencies {
     kapt("com.google.dagger:hilt-android-compiler:2.51.1")
     implementation("androidx.hilt:hilt-navigation-compose:1.2.0")
 
-    // Local persistence (Phase 1: DataStore live; Room dependency only, entities/DAOs land in Phase 2)
+    // Local persistence (Phase 1: DataStore live; Phase 2: Room live — entities/DAOs + Agent Builder)
     implementation("androidx.datastore:datastore-preferences:1.1.1")
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")
