@@ -1,0 +1,13 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Violet rounded tile with a white "X" lettermark, drawn as filled paths. -->
+    <path
+        android:fillColor="#8B5CF6"
+        android:pathData="M22,22h64v64H22z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M36,36h10l8,14l8,-14h10l-13,22l13,22h-10l-8,-14l-8,14h-10l13,-22z" />
+</vector>
