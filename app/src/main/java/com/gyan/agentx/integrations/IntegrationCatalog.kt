@@ -4,7 +4,8 @@ import com.gyan.agentx.domain.model.Integration
 
 /**
  * Integration catalog. Toggles are persisted in DataStore in Phase 1;
- * the actual connection flows land in Phase 8 (Supabase) and later phases.
+ * Supabase is live since Phase 8; the other connection flows land in
+ * later phases.
  */
 object IntegrationCatalog {
 
@@ -14,7 +15,7 @@ object IntegrationCatalog {
             name = "Supabase",
             description = "Auth, Postgres and Edge Functions for cloud sync.",
             category = "Backend",
-            connectPhase = "Phase 8"
+            connectPhase = "Live now"
         ),
         Integration(
             id = "google_drive",
