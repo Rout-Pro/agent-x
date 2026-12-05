@@ -6,12 +6,13 @@ plugins {
     id("com.google.dagger.hilt.android")
 }
 
-// v2.0.0 build fix: llama-kotlin 6.0.0 pulls kotlinx-coroutines 1.11.0
-// (Kotlin metadata 2.2.0 — verified with javap: mv=[2,2,0]), which Room
-// 2.6.1's bundled metadata reader cannot read (max 2.0.0), so kapt fails
-// while processing DAOs. Pin coroutines to 1.8.1 (metadata 1.9.0),
-// matching the Compose BOM. A plain direct dependency would NOT downgrade
-// (Gradle keeps the highest version), so this force is required.
+// v2.0.0 build fix, updated: the Kotlin facade artifact is GONE (see the
+// llama-android note below — it pulled Kotlin 2.4.21 stdlib/coroutines
+// whose metadata Room 2.6.1's kapt reader cannot read). The force stays
+// as protection: it pins coroutines to 1.8.1 (metadata 1.9.0, matching
+// the Compose BOM) so no transitive bump can break kapt again. A plain
+// direct dependency would NOT downgrade (Gradle keeps the highest
+// version), so this force is required.
 configurations.all {
     resolutionStrategy {
         force("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.1")
@@ -102,10 +103,15 @@ dependencies {
 
     // On-device inference (Phase 7: live — llama.cpp via published AAR).
     // net.ladenthin:llama-android ships prebuilt arm64-v8a + x86_64 native
-    // libraries from Maven Central; llama-kotlin adds the Flow/suspend facade.
+    // libraries from Maven Central. It is pure Java (zero Kotlin metadata),
+    // so Room's kapt processor and the Kotlin 2.0.21 compiler consume it
+    // freely. The Kotlin facade artifact was REMOVED: it is compiled with Kotlin 2.4.21
+    // and pulls kotlin-stdlib 2.4.21 / kotlinx-coroutines 1.11.0, whose
+    // metadata (2.4.0 / 2.2.0) Room 2.6.1's metadata reader cannot read —
+    // that broke the build at :app:kaptDebugKotlin twice. The engine now
+    // calls the pure-Java API (LlamaModel.chat / generate) directly.
     // Verified on Maven Central before adding; minSdk 28 is required by the AAR.
     implementation("net.ladenthin:llama-android:6.0.0")
-    implementation("net.ladenthin:llama-kotlin:6.0.0")
     // Background work (dependency only in Phase 1)
     implementation("androidx.work:work-runtime-ktx:2.9.0")
 
