@@ -1,8 +1,8 @@
-# AGENT X — v2.0.0: all 9 phases complete
+# AGENT X — v2.0.1: all 9 phases complete (slim build)
 
 Native Android app (Kotlin + Jetpack Compose, Material 3). **Not a website, not a WebView.**
 
-- Package: `com.gyan.agentx`, version 2.0.0 (code 3), minSdk 28, targetSdk 34.
+- Package: `com.gyan.agentx`, version 2.0.1 (code 4), minSdk 28, targetSdk 34.
   (minSdk 26 → 28 in Phase 7: the llama-android AAR declares minSdk 28 and
   AGP enforces it at manifest merge time.)
 - Stack: MVVM + Clean Architecture, Hilt 2.51.1 (kapt), Navigation Compose,
@@ -19,12 +19,38 @@ Native Android app (Kotlin + Jetpack Compose, Material 3). **Not a website, not 
 This project ships WITHOUT `gradlew` / `gradle-wrapper.jar`. The workflow
 `.github/workflows/build-apk.yml` installs Gradle 8.7 on the runner via
 `gradle/actions/setup-gradle`, runs `gradle testDebugUnitTest` (the build
-fails if a unit test fails), then runs `gradle assembleDebug`. Upload this
+fails if a unit test fails), then runs `gradle assembleRelease`. Upload this
 folder to a repo, then Actions → "Build Agent X APK" → Run workflow.
-The APK appears as artifact `AgentX-v2.0.0-apk`.
+The APK appears as artifact `AgentX-v2.0.1-slim-apk` (the arm64 release
+APK; see "Slim build (v2.0.1)" below).
 
 To build locally with Gradle installed instead, run
-`gradle wrapper --gradle-version 8.7` once, then `./gradlew testDebugUnitTest assembleDebug`.
+`gradle wrapper --gradle-version 8.7` once, then `./gradlew testDebugUnitTest assembleRelease`.
+
+## Slim build (v2.0.1)
+
+v2.0.0 shipped as one 160 MB universal debug APK (44.6 MB classes.dex +
+10.5 MB classes17.dex + both libjllama.so binaries at ~11 MB each).
+GitHub's contents API rejected it (422 "too large") and remote storage
+rejected it too (413 Payload Too Large), so there was no working download
+link — only the in-chat attachment. v2.0.1 changes the packaging only;
+no feature, screen or behavior changed:
+
+- `release` build type: R8 `isMinifyEnabled` + `isShrinkResources`
+  (rules in `app/proguard-rules.pro` — Gson DTO field keeps, the
+  llama JNI binding keep, manifest entry points; Retrofit/Gson/Room/
+  Hilt/OkHttp consumer rules already ship inside their own artifacts
+  and are not duplicated).
+- ABI splits (`arm64-v8a`, `x86_64`, no universal APK): each APK carries
+  only one native library. The workflow uploads only the arm64 APK —
+  that is what nearly all Android phones run.
+- `resConfigs("en")`: only the default `values` resources exist, so
+  nothing is dropped.
+- The release build is signed with the **debug keystore** (no release
+  key exists yet) — a debug-signed release build, not a Play Store
+  release. It installs cleanly over v2.0.0 (same package, higher
+  versionCode). The About screen reads the version from BuildConfig,
+  so it shows 2.0.1 automatically.
 
 ## Setup (all credentials are the user's own — nothing is hardcoded)
 
@@ -280,7 +306,9 @@ paths are real, but it has not been run on a real phone yet.
   feature list + setup notes; the in-app About screen shows v2.0.0 with
   the real package name and a full feature summary. Final self-check:
   every screen's navigation and empty/error states were walked statically
-  for dead ends (no new features, just correctness).
+  for dead ends (no new features, just correctness). **v2.0.1** is the
+  same app repackaged slim (R8 + per-ABI APKs, debug-signed release) —
+  see "Slim build (v2.0.1)" above.
 
 ## What is still honestly pending (after v2.0.0)
 
@@ -293,5 +321,6 @@ paths are real, but it has not been run on a real phone yet.
   are toggles only — their connection flows are later phases.
 - **Supabase Edge Functions:** not used; the app talks to GoTrue +
   PostgREST directly.
-- **No release (signed) build yet:** v2.0.0 ships as a debug APK from
-  GitHub Actions; release signing is a separate step.
+- **No Play-signed release build yet:** v2.0.1 ships as a debug-signed
+  release APK from GitHub Actions; a properly signed (release-key)
+  build is a separate step.
