@@ -30,13 +30,36 @@ android {
         // declares minSdk 28 and AGP enforces it at manifest merge time.
         minSdk = 28
         targetSdk = 34
-        versionCode = 3
-        versionName = "2.0.0"
+        versionCode = 4
+        versionName = "2.0.1"
+        // Slim build (v2.0.1): only `values` exists under res/ (no locale
+        // folders), so keeping just English drops nothing the app uses.
+        resConfigs("en")
+    }
+
+    // Slim build (v2.0.1): one APK per ABI, no universal APK. v2.0.0 was a
+    // single 160 MB universal APK (both libjllama.so binaries + unshrunk
+    // DEX) — too big for GitHub's contents API (422) and remote storage
+    // (413). The arm64 APK is the delivered variant; x86_64 is built too
+    // but not uploaded as the artifact.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "x86_64")
+            isUniversalApk = false
+        }
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // Slim build (v2.0.1): R8 minify + resource shrinking, signed
+            // with the DEBUG keystore (no release key exists yet) — so this
+            // is a debug-signed release build, not a Play Store release.
+            // Debug build type is untouched (unit tests run on debug).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfig = signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
