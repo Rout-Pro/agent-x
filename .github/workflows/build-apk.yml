@@ -1,9 +1,17 @@
 name: Build Agent X APK
 
-# Builds the AGENT X v2.0.0 debug APK on GitHub's servers.
+# Builds the AGENT X v2.0.1 slim release APK on GitHub's servers.
 # How to use: create a private repo, upload this whole source folder,
 # then Actions -> "Build Agent X APK" -> Run workflow.
-# The APK appears under Artifacts as AgentX-v2.0.0-apk.
+# The APK appears under Artifacts as AgentX-v2.0.1-slim-apk.
+#
+# Slim build: the release type is R8-minified + resource-shrunk and
+# debug-signed (no release key exists yet), with one APK per ABI.
+# Only the arm64 APK is uploaded — that is what nearly all Android
+# phones run; the x86_64 APK is built too but not kept as an artifact.
+# v2.0.0 was a 160 MB universal debug APK; GitHub's contents API (422)
+# and remote storage (413) both refused to host it, which is why this
+# slim packaging exists. Unit tests still run on debug first.
 #
 # NOTE: this project ships without the Gradle wrapper scripts
 # (gradlew / gradle-wrapper.jar). The workflow installs Gradle 8.7
@@ -11,7 +19,7 @@ name: Build Agent X APK
 # wrapper files are needed. If you prefer the wrapper, run
 # `gradle wrapper --gradle-version 8.7` once on your own machine
 # and commit the generated files, then switch the build step to
-# `./gradlew assembleDebug`.
+# `./gradlew assembleRelease`.
 
 on:
   workflow_dispatch:
@@ -43,12 +51,12 @@ jobs:
       - name: Run unit tests
         run: gradle testDebugUnitTest --stacktrace
 
-      - name: Build debug APK
-        run: gradle assembleDebug --stacktrace
+      - name: Build slim release APK
+        run: gradle assembleRelease --stacktrace
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AgentX-v2.0.0-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: AgentX-v2.0.1-slim-apk
+          path: app/build/outputs/apk/release/app-arm64-v8a-release.apk
           if-no-files-found: error
